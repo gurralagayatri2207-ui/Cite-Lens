@@ -1,0 +1,25 @@
+# env / secrets
+.env
+.env.*
+!.env.example
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# data (never commit raw datasets, uploads, local DBs or vector stores)
+data/*
+!data/.gitkeep
+!data/manifests/
+data/manifests/*.tmp
+# node
+frontend/node_modules/
+frontend/dist/
+# editor
+.idea/
+.vscode/
+.DS_Store
