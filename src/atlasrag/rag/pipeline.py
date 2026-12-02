@@ -61,7 +61,27 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
     return "SOURCES:\n" + "\n\n".join(parts) + f"\n\nQUESTION: {question}"
 
 
-def validate_citations(text: str, hits: list[Hit]) -> tuple[list[Citation], list[str]]:
+def best_quote(text: str, question: str, width: int = 300) -> str:
+    """Most question-relevant sentence window of the chunk, trimmed to word boundaries."""
+    from ..embeddings.base import tokenize
+
+    q = set(tokenize(question))
+    sents = [x.strip() for x in re.split(r"(?<=[.;:])\s+|\n+", text) if x.strip()]
+    if not sents or not q:
+        return text[:width]
+    scored = [(len(q & set(tokenize(x))), i) for i, x in enumerate(sents)]
+    _, i = max(scored, key=lambda t: (t[0], -t[1]))
+    out = sents[i]
+    j = i + 1
+    while len(out) < width and j < len(sents):
+        out += " " + sents[j]
+        j += 1
+    return out[:width].rsplit(" ", 1)[0] if len(out) > width else out
+
+
+def validate_citations(
+    text: str, hits: list[Hit], question: str = ""
+) -> tuple[list[Citation], list[str]]:
     """Keep only markers that map to a real retrieved (hence indexed) chunk."""
     markers = sorted({int(m) for m in re.findall(r"\[(\d+)\]", text)})
     cites, warns = [], []
@@ -69,7 +89,7 @@ def validate_citations(text: str, hits: list[Hit]) -> tuple[list[Citation], list
         if 1 <= n <= len(hits):
             h = hits[n - 1]
             cites.append(Citation(n, h.chunk_id, h.document_id, h.document_name, h.page,
-                                  h.text[:300], h.section))
+                                  best_quote(h.text, question), h.section))
         else:
             warns.append(f"marker [{n}] does not map to a retrieved chunk and was dropped")
     return cites, warns
@@ -100,7 +120,7 @@ class RagService:
             return done(Answer(ABSTAIN, [], True, f"llm_error: {exc}", hits))
         if ABSTAIN.rstrip(".") in raw:
             return done(Answer(ABSTAIN, [], True, "model_declined", hits))
-        cites, warns = validate_citations(raw, hits)
+        cites, warns = validate_citations(raw, hits, question)
         if not cites:
             # uncited answers are not trusted
             return done(Answer(ABSTAIN, [], True, "no_valid_citation", hits, warnings=warns))

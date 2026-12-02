@@ -67,3 +67,10 @@ def test_decimal_math():
     assert finance.pct_change(Decimal("100"), Decimal("112.5")) == Decimal("12.50")
     assert finance.margin_pct(Decimal("25"), Decimal("200")) == Decimal("12.50")
     assert finance.ratio(Decimal(1), Decimal(3)) == Decimal("0.33")
+
+
+def test_best_quote_picks_relevant_sentence():
+    from atlasrag.rag.pipeline import best_quote
+
+    text = "Intro about history. Capital expenditures were 1,577 million in 2018. Unrelated footer text."
+    assert "1,577" in best_quote(text, "What were capital expenditures in 2018?")
