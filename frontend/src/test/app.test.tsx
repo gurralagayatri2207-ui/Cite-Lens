@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { CitationList } from "../pages/Chat";
+import { CitationList, AnswerText } from "../pages/Chat";
 import { EvalTable } from "../pages/Evaluation";
 import Login from "../pages/Login";
 
@@ -14,6 +14,13 @@ describe("AtlasRAG UI", () => {
     await userEvent.type(screen.getByLabelText(/password/i), "wrongwrong");
     await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("invalid credentials");
+  });
+
+  it("warns about conflicting sources and treats text as data", () => {
+    render(<AnswerText reply={{ answer: "<script>bad</script> [1]", warnings: ["Possible conflict"],
+      citations: [], abstained: false, conversation_id: "a", message_id: "b", latency_ms: 5, llm: "test", reason: null }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Possible conflict");
+    expect(screen.getByText(/<script>/)).toBeInTheDocument();
   });
 
   it("renders citations with document and page", () => {

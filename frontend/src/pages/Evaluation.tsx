@@ -17,11 +17,11 @@ export function EvalTable({ run }: { run: EvalRun }) {
       </p>
       <p className="text-xs text-slate-500">{m.metric_definition}. {run.notes}</p>
       <div className="card overflow-x-auto p-0">
-        <table className="w-full"><thead><tr><th className="th">Mode</th><th className="th">R@3</th><th className="th">R@5</th><th className="th">R@10</th><th className="th">MRR</th><th className="th">nDCG@10</th></tr></thead>
+        <table className="w-full"><thead><tr><th className="th">Mode</th><th className="th">R@3</th><th className="th">R@5</th><th className="th">R@10</th><th className="th">P@5</th><th className="th">p50 ms</th><th className="th">MRR</th><th className="th">nDCG@10</th></tr></thead>
           <tbody>{modes.map(([n, v]) => (
             <tr key={n} className="border-t border-slate-100 dark:border-slate-700"><td className="td font-medium">{n}</td>
-              {v.status ? <td className="td text-slate-500" colSpan={5}>{v.status}</td> : (<>
-                <td className="td">{v["recall@3"]}</td><td className="td">{v["recall@5"]}</td><td className="td">{v["recall@10"]}</td><td className="td">{v.mrr}</td><td className="td">{v["ndcg@10"]}</td></>)}
+              {v.status ? <td className="td text-slate-500" colSpan={7}>{v.status}</td> : (<>
+                <td className="td">{v["recall@3"]}</td><td className="td">{v["recall@5"]}</td><td className="td">{v["recall@10"]}</td><td className="td">{v["precision@5"]}</td><td className="td">{v.p50_latency_ms}</td><td className="td">{v.mrr}</td><td className="td">{v["ndcg@10"]}</td></>)}
             </tr>))}</tbody></table>
       </div>
       <div className="card h-72" aria-label="Metrics chart">

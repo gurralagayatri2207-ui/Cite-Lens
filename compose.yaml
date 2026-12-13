@@ -9,7 +9,7 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U atlas -d atlasrag"], interval: 5s, retries: 10 }
   qdrant:
-    image: qdrant/qdrant:v1.12.4
+    image: qdrant/qdrant:v1.20.0
     ports: ["127.0.0.1:6333:6333"]
     volumes: [qdrantdata:/qdrant/storage]
   redis:
@@ -27,7 +27,7 @@ services:
       ATLAS_QUEUE_MODE: rq
     depends_on: { postgres: { condition: service_healthy }, qdrant: { condition: service_started }, redis: { condition: service_healthy } }
     ports: ["127.0.0.1:8000:8000"]
-    volumes: [uploads:/app/data/uploads]
+    volumes: [uploads:/app/data/uploads, ./data/benchmarks:/app/data/benchmarks:ro]
     command: sh -c "alembic upgrade head && uvicorn atlasrag.api.app:app_factory --factory --host 0.0.0.0 --port 8000"
   worker:
     profiles: [app]
@@ -39,7 +39,7 @@ services:
       ATLAS_REDIS_URL: redis://redis:6379/0
       ATLAS_QUEUE_MODE: rq
     depends_on: [api]
-    volumes: [uploads:/app/data/uploads]
+    volumes: [uploads:/app/data/uploads, ./data/benchmarks:/app/data/benchmarks:ro]
     command: python -m atlasrag.jobs.tasks
   web:
     profiles: [app]

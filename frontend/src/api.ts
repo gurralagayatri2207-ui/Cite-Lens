@@ -13,7 +13,7 @@ export interface EvalRun { id: string; status: string; config: Record<string, un
 export interface EvalMetrics {
   embedder?: string; reranker?: string; questions_evaluated?: number; questions_total?: number;
   questions_skipped_missing_documents?: number; metric_definition?: string;
-  modes?: Record<string, { "recall@3"?: number; "recall@5"?: number; "recall@10"?: number; mrr?: number; "ndcg@10"?: number; status?: string }>;
+  modes?: Record<string, { "precision@5"?: number; "p50_latency_ms"?: number; "recall@3"?: number; "recall@5"?: number; "recall@10"?: number; mrr?: number; "ndcg@10"?: number; status?: string }>;
 }
 
 const KEY = "atlasrag.token";

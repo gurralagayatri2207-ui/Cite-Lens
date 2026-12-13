@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Protocol
 
 import httpx
@@ -17,7 +18,7 @@ class LLM(Protocol):
 
 
 class OllamaLLM:
-    """Local Ollama. UNVERIFIED in build env (no Ollama available)."""
+    """Local Ollama chat with structured source selection."""
 
     external = False
 
@@ -27,12 +28,12 @@ class OllamaLLM:
     def generate(self, system: str, user: str) -> str:
         try:
             r = httpx.post(f"{self.url}/api/chat", timeout=180, json={
-                "model": self.name, "stream": False, "options": {"temperature": 0},
+                "model": self.name, "stream": False, "format":"json", "options": {"temperature": 0},
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user}]})
             r.raise_for_status()
             return str(r.json()["message"]["content"])
-        except (httpx.HTTPError, KeyError, ValueError) as exc:
+        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError) as exc:
             raise LLMError(f"ollama failed: {exc}") from exc
 
 
@@ -48,12 +49,12 @@ class OpenAICompatLLM:
         try:
             r = httpx.post(f"{self.base_url}/chat/completions", timeout=120,
                            headers={"Authorization": f"Bearer {self.key}"},
-                           json={"model": self.name, "temperature": 0, "messages": [
+                           json={"model": self.name, "temperature": 0, "response_format":{"type":"json_object"}, "messages": [
                                {"role": "system", "content": system},
                                {"role": "user", "content": user}]})
             r.raise_for_status()
             return str(r.json()["choices"][0]["message"]["content"])
-        except (httpx.HTTPError, KeyError, ValueError) as exc:
+        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError) as exc:
             raise LLMError(f"openai-compatible call failed: {exc}") from exc
 
 
@@ -65,26 +66,8 @@ class ExtractiveLLM:
     external = False
 
     def generate(self, system: str, user: str) -> str:
-        import re
-
-        from ..embeddings.base import tokenize
-
-        q = user.split("QUESTION:")[-1]
-        qt = set(tokenize(q))
-        best: tuple[float, str, str] = (0.0, "", "")
-        for m in re.finditer(r"\[(\d+)\]\s*(.*?)(?=\n\[\d+\]|\nQUESTION:|\Z)", user, flags=re.S):
-            n, body = m.group(1), m.group(2)
-            for sent in re.split(r"(?<=[.;])\s+|\n+", body):
-                s = sent.strip()
-                if len(s) < 25:
-                    continue
-                st = set(tokenize(s))
-                score = len(qt & st) / (len(qt) or 1)
-                if score > best[0]:
-                    best = (score, s[:400], n)
-        if best[0] < 0.25:
-            return "I couldn't verify this information from the available documents."
-        return f"{best[1]} [{best[2]}]"
+        sources = json.loads(user)["sources"]
+        return json.dumps({"sources":[sources[0]["id"]] if sources else []})
 
 
 def get_llm(provider: str, *, ollama_url: str, ollama_model: str, allow_external: bool,

@@ -1,5 +1,15 @@
 # PROJECT_PROGRESS
 
+## 2026-12-13 CiteLens reliability review
+
+- SQLite and embedded Qdrant passed 26 tests with the Redis case skipped. Disposable PostgreSQL 16, Redis 7 and Qdrant 1.20 passed 27 tests. The service-backed suite uses PostgreSQL for API tests, plus a SimpleWorker job with Redis, ONNX BGE and server Qdrant. Alembic upgrade and schema check passed.
+- Ruff and mypy passed. Four Vitest tests, TypeScript and production Vite build passed. Vite warned about a large JS bundle. Compose configuration validated with the example environment and no service env-file expansion.
+- Measured synthetic-v2 results in docs/eval/synthetic_onnx_onnx.json. Reranking improved fact accuracy to 13 of 16 from 12 of 16 for sparse search. Four unsupported questions were declined. The dataset was developed alongside these changes and is too small for production claims.
+- A local llama.cpp server running Qwen2.5-0.5B-Instruct via the OpenAI-compatible adapter passed a real two-page PDF smoke check after prompt revision. Seventeen focused tests passed again after this prompt change. Temporary services were stopped.
+- Full Compose app startup, hosted OpenAI, Ollama, trace export, optional Docling and sentence-transformers paths, FinanceBench, Playwright and hosted Actions remain unverified. See docs/audit.md for residual risks.
+
+## Prior build record
+
 Last updated: 2026-12-02. Honest status per milestone: **Done** = implemented and run; **Partial** = implemented, part not run; **Not done**.
 
 | # | Milestone | Status | Notes |

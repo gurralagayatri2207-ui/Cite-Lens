@@ -1,10 +1,11 @@
 """Central configuration. All values come from environment / .env (see .env.example)."""
+
 from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,7 +33,7 @@ class Settings(BaseSettings):
     # External providers are OFF unless explicitly enabled: uploaded documents are never
     # sent to a third party by default.
     allow_external_llm: bool = False
-    openai_api_key: str | None = None
+    openai_api_key: str | None = Field(default=None, repr=False)
     openai_base_url: str = "https://api.openai.com/v1"
     openai_model: str = "gpt-4o-mini"
 
@@ -41,9 +42,34 @@ class Settings(BaseSettings):
     chunk_target_chars: int = 1400
     chunk_overlap_chars: int = 150
     max_upload_mb: int = 100
-    min_answer_score: float = 0.05  # abstain if best retrieval score below this
+    min_answer_score: float = Field(default=0.5, ge=0, le=1)  # minimum content term coverage
+    trusted_ollama_hosts: str = "localhost,127.0.0.1,::1,host.docker.internal,ollama"
+    requests_per_minute: int = Field(default=120, ge=1)
+    login_per_minute: int = Field(default=10, ge=1)
 
-    jwt_secret: str = Field(default="dev-only-change-me-please-32-bytes-min!!")
+    @model_validator(mode="after")
+    def validate_runtime(self):
+        if (
+            not 0 <= self.chunk_overlap_chars <= self.chunk_target_chars // 2
+            or not 32 <= self.chunk_target_chars <= 8000
+        ):
+            raise ValueError("Chunk size must be 32..8000 with at most 50% overlap")
+        if self.queue_mode not in {"rq", "inline"} or self.max_upload_mb < 1:
+            raise ValueError("Invalid queue mode or upload limit")
+        if self.env != "development" and (
+            self.seed_demo_users
+            or len(self.jwt_secret.strip()) < 32
+            or self.jwt_secret.startswith("dev-only")
+        ):
+            raise ValueError("Disable demo users and set a strong ATLAS_JWT_SECRET")
+        if self.llm_provider == "ollama" and not self.allow_external_llm:
+            from urllib.parse import urlparse
+
+            if urlparse(self.ollama_url).hostname not in self.trusted_ollama_hosts.split(","):
+                raise ValueError("Only trusted local Ollama servers are enabled")
+        return self
+
+    jwt_secret: str = Field(repr=False, default="dev-only-change-me-please-32-bytes-min!!")
     jwt_ttl_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
     seed_demo_users: bool = False  # development only; never enable in a real deployment

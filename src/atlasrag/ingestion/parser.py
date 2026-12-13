@@ -62,13 +62,21 @@ class PyMuPDFParser:
         try:
             doc = pymupdf.open(str(path))
         except Exception as exc:  # corrupt / not a pdf
-            raise ParseError(f"cannot open PDF: {exc}") from exc
+            raise ParseError("cannot open PDF") from exc
         pages: list[ParsedPage] = []
         with doc:
+            if not doc.is_pdf or doc.needs_pass:
+                raise ParseError("Expected an unencrypted PDF")
+            if doc.page_count > 3000:
+                raise ParseError("PDF exceeds 3000 pages")
+            extracted = 0
             if doc.page_count == 0:
                 raise ParseError("PDF has no pages")
             for i in range(1, doc.page_count + 1):
                 text = doc[i - 1].get_text("text") or ""
+                extracted += len(text)
+                if extracted > 10_000_000:
+                    raise ParseError("Extracted text exceeds 10 million characters")
                 blocks = _blocks_from_text(text, i)
                 pages.append(ParsedPage(number=i, text=text, blocks=blocks))
         if not any(p.text.strip() for p in pages):
@@ -125,7 +133,9 @@ class DoclingParser:
             if not text:
                 continue
             prov = getattr(item, "prov", None) or []
-            page = prov[0].page_no if prov else 1
+            if not prov or len({v.page_no for v in prov}) != 1:
+                continue
+            page = prov[0].page_no
             label = str(getattr(item, "label", "")).lower()
             kind = "heading" if "header" in label or "title" in label else (
                 "table" if "table" in label else "paragraph"

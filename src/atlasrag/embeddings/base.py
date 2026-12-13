@@ -84,6 +84,9 @@ class BgeEmbedder:
 
 
 def get_embedder(kind: str, model: str = "BAAI/bge-small-en-v1.5") -> Embedder:
+    if kind == "onnx":
+        from .onnx import CpuEmbedder
+        return CpuEmbedder()
     if kind == "hashing":
         return HashingEmbedder()
     if kind == "bge":

@@ -5,6 +5,10 @@ import math
 Key = tuple[str, int]
 
 
+def precision_at_k(ranked: list[Key], gold: set[Key], k: int) -> float:
+    return len(set(ranked[:k]) & gold) / k
+
+
 def recall_at_k(ranked: list[Key], gold: set[Key], k: int) -> float:
     return len(set(ranked[:k]) & gold) / len(gold) if gold else 0.0
 

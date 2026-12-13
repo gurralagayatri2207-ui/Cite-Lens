@@ -43,11 +43,18 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         app.state.container = container or build_container(s, create_tables=(s.env == "development"))
         if s.seed_demo_users and s.env == "development":
             seed_demo_users(app.state.container)
-        yield
+        try:
+            yield
+        finally:
+            if container is None:
+                app.state.container.store.client.close()
+                app.state.container.engine.dispose()
 
     app = FastAPI(title="AtlasRAG", version="0.1.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=[o for o in s.cors_origins.split(",") if o],
                        allow_methods=["*"], allow_headers=["*"], allow_credentials=False)
+    from .monitoring import install
+    install(app, s)
     app.include_router(api)
     return app
 

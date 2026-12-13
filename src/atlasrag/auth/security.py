@@ -7,12 +7,14 @@ import jwt
 
 
 def hash_password(pw: str) -> str:
-    return bcrypt.hashpw(pw.encode()[:72], bcrypt.gensalt()).decode()
+    if len(pw.encode()) > 72:
+        raise ValueError("Password exceeds 72 bytes")
+    return bcrypt.hashpw(pw.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(pw: str, hashed: str) -> bool:
     try:
-        return bcrypt.checkpw(pw.encode()[:72], hashed.encode())
+        return bcrypt.checkpw(pw.encode(), hashed.encode())
     except ValueError:
         return False
 
@@ -24,4 +26,4 @@ def create_token(user_id: str, role: str, secret: str, ttl_minutes: int) -> str:
 
 
 def decode_token(token: str, secret: str) -> dict:
-    return jwt.decode(token, secret, algorithms=["HS256"])
+    return jwt.decode(token, secret, algorithms=["HS256"], options={"require": ["sub", "exp", "iat"]})

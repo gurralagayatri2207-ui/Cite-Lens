@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - 2026-12-13
+
+- Added pinned CPU embeddings and reranking, source selection, conflict warnings and synthetic evaluation.
+- Hardened document processing, authorization, secrets, request limits and telemetry.
+- Updated chat controls, tests, CI, Compose and setup documentation.
+
+
 ## 0.1.0 - 2026-12-02 (first working release; see PROJECT_PROGRESS.md for what is and is not verified)
 ### Added
 - FastAPI service: auth (JWT, ADMIN/ANALYST/VIEWER), collections with membership-based isolation,

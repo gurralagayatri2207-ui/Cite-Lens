@@ -30,7 +30,7 @@ def _split_long(text: str, target: int, overlap: int) -> list[str]:
         end = min(start + target, len(text))
         if end < len(text):
             cut = max(text.rfind(". ", start, end), text.rfind("; ", start, end))
-            if cut > start + target // 2:
+            if cut > start + max(target // 2, overlap + target // 4):
                 end = cut + 1
         out.append(text[start:end].strip())
         if end >= len(text):
@@ -63,7 +63,7 @@ def chunk_document(
             joined = "\n".join(buf).strip()
             buf = []
             kind, buf_kind = buf_kind, "text"
-            if len(joined) < 20:
+            if not joined:
                 return
             for piece in _split_long(joined, target_chars, overlap_chars):
                 idx = len(chunks)
@@ -85,8 +85,6 @@ def chunk_document(
                 buf.append(block.text)
                 flush()
                 continue
-            if sum(len(x) for x in buf) + len(block.text) > target_chars:
-                flush()
             buf.append(block.text)
         flush()
     return chunks

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORM(BaseModel):
@@ -11,8 +11,8 @@ class ORM(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=128)
 
 
 class TokenOut(BaseModel):
@@ -33,6 +33,13 @@ class UserCreate(BaseModel):
     name: str = ""
     password: str = Field(min_length=10)
     role: str = "VIEWER"
+
+    @field_validator("password")
+    @classmethod
+    def password_size(cls, value: str) -> str:
+        if len(value.encode()) > 72:
+            raise ValueError("Password exceeds 72 bytes")
+        return value
 
 
 class UserPatch(BaseModel):
@@ -126,9 +133,9 @@ class HitOut(BaseModel):
 
 class EvalIn(BaseModel):
     collection_id: str
-    modes: list[str] = ["dense", "sparse", "hybrid", "hybrid_rerank"]
+    modes: list[Literal["dense", "sparse", "hybrid", "hybrid_rerank"]] = Field(default=["dense", "sparse", "hybrid", "hybrid_rerank"], min_length=1,max_length=4)
     max_questions: int = Field(default=150, ge=1, le=1000)
-    benchmark: str = "financebench"
+    benchmark: Literal["financebench"] = "financebench"
 
 
 class EvalOut(ORM):

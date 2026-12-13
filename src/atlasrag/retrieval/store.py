@@ -35,6 +35,7 @@ class Hit:
     kind: str
     document_name: str = ""
     version: int = 1
+    relevance_logit: float | None = None
 
 
 class VectorStore:
@@ -43,6 +44,9 @@ class VectorStore:
 
     def ensure(self) -> None:
         if self.client.collection_exists(self.name):
+            vectors = self.client.get_collection(self.name).config.params.vectors
+            if not isinstance(vectors, dict) or DENSE not in vectors or vectors[DENSE].size != self.embedder.dim:
+                raise ValueError("Embedding dimension mismatch. Use a fresh collection and reindex.")
             return
         self.client.create_collection(
             self.name,
@@ -109,7 +113,7 @@ class VectorStore:
             return []
         flt = _filter(collection_ids, document_id)
         pre = max(limit * 4, 20)
-        dq = self.embedder.embed_query(query)
+        dq = self.embedder.embed_query(query) if mode != "sparse" else []
         si, sv = sparse.encode_query(query)
         sparse_q = m.SparseVector(indices=si, values=sv)
         if mode == "dense":

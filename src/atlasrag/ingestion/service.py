@@ -1,6 +1,7 @@
 """Ingestion pipeline: file -> parse -> chunk -> embed -> Qdrant + Postgres metadata -> status."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import re
@@ -65,7 +66,10 @@ def ingest_document(
             doc.parser, doc.embedder = parsed.parser, store.embedder.name
             doc.status = DocStatus.INDEXED
         except Exception as exc:  # any failure is recorded, never swallowed
-            log.exception("ingestion failed for %s", document_id)
-            store.delete_document(doc.id)
-            doc.status, doc.error = DocStatus.FAILED, str(exc)[:1000]
+            log.error('{"event":"ingest_failed","document_id":"%s","type":"%s"}', document_id, type(exc).__name__)
+            with contextlib.suppress(Exception):
+                store.delete_document(doc.id)
+            doc.status = DocStatus.FAILED
+            doc.error = str(exc) if isinstance(exc, ParseError) else "Indexing failed. Check worker logs and retry."
+            doc.chunk_count = 0
         s.commit()

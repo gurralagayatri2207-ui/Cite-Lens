@@ -7,7 +7,7 @@ from ..config import Settings
 
 
 def get_queue(s: Settings) -> Queue:
-    return Queue("ingestion", connection=Redis.from_url(s.redis_url))
+    return Queue("ingestion", connection=Redis.from_url(s.redis_url, socket_connect_timeout=3, socket_timeout=5))
 
 
 def enqueue_ingest(s: Settings, document_id: str) -> str:

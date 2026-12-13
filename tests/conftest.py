@@ -27,7 +27,7 @@ def client(tmp_path):
     db_url = os.environ.get("ATLAS_TEST_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
     s = Settings(env="development", database_url=db_url, qdrant_url="memory",
                  upload_dir=tmp_path / "up", seed_demo_users=True, queue_mode="inline",
-                 llm_provider="extractive", embedder="hashing")
+                 llm_provider="extractive", embedder="hashing",reranker="none")
     c = build_container(s)
     from atlasrag.db.models import Base
 
@@ -37,6 +37,8 @@ def client(tmp_path):
     with TestClient(create_app(s, c)) as tc:
         tc.container = c  # type: ignore[attr-defined]
         yield tc
+    c.store.client.close()
+    c.engine.dispose()
 
 
 def login(client: TestClient, who: str) -> dict[str, str]:

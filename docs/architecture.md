@@ -1,20 +1,30 @@
-# Architecture notes
+# CiteLens request flow
 
-## Request paths
-**Ingestion**: `POST /collections/{id}/documents` validates (ext, size, `%PDF-`), hashes (SHA-256, per-collection unique), writes the
-file under a server-generated name, inserts `documents` row (`UPLOADED`), dispatches (`QUEUED`): either a FastAPI background task
-(`inline`) or an RQ job on Redis (`rq`). The task sets `PROCESSING`, parses, chunks (deterministic ids = sha256(doc:version:index)),
-embeds in batches of 64, upserts to Qdrant, then sets `INDEXED` (page/chunk counts, parser, embedder) or `FAILED` (error text).
-Failure removes any partial vectors.
+```mermaid
+flowchart TD
+  UI[React and TypeScript] --> API[FastAPI rate limits and JWT]
+  API --> SQL[(PostgreSQL users, ACLs, metadata and audit)]
+  API --> Upload[PDF validation and collection SHA-256]
+  Upload --> Files[Shared PDF storage]
+  Upload --> Queue[Redis and RQ]
+  Files --> Worker[PyMuPDF page extraction and chunking]
+  Queue --> Worker
+  Worker --> SQL
+  Worker --> Index[BGE and sparse term weights]
+  Index --> Q[(Qdrant)]
+  API --> Scope[Question validation and authorized collections]
+  Scope --> Search[Filtered keyword, dense or hybrid retrieval]
+  Q --> Search
+  Search --> Check[SQL status, model and version check]
+  SQL --> Check
+  Check --> Rank[Optional MiniLM cross-encoder]
+  Rank --> Gate[Sentence evidence and conflict checks]
+  Gate --> Select[Extractive, Ollama or OpenAI source selection]
+  Gate --> Verify[Validate IDs and render source quotes]
+  Select --> Verify
+  Verify --> Reply[Answer with page citations or abstain]
+  Reply --> SQL
+  Reply --> UI
+```
 
-**Question answering**: auth -> resolve accessible collections -> `Retriever` (dense | sparse | hybrid RRF, optional rerank) with a
-mandatory `collection_id` filter -> prompt of numbered untrusted sources -> LLM -> `validate_citations` (markers must map to retrieved
-chunks) -> persist (messages + citations JSON) or abstain.
-
-## Key decisions
-- **Chunks never span pages**: every citation is an exact page. Cost: facts split across a page break are in two chunks.
-- **Sparse vectors are hashed BM25-style** (2^20 buckets, Qdrant IDF modifier), avoiding a vocabulary store. Collisions are possible but rare.
-- **Embedded Qdrant for dev, server for real use**: embedded mode is single-process and filters in Python.
-- **Fixture components are labelled** (`semantic=False`) and surfaced in `/health/ready`, Settings and every evaluation record.
-- **404 not 403** for foreign collections/documents to avoid leaking existence.
-- **Citations validated, not trusted**: uncited LLM output becomes an abstention.
+The workflow has bounded stages and no autonomous tool execution. Ordinary Python branches cover the selection, conflict and refusal paths. LangGraph adds no required persistence or routing here. SQL determines access and active document versions. Qdrant stores passage text, page, section and vector data. Local mode substitutes SQLite, embedded Qdrant and FastAPI background tasks.

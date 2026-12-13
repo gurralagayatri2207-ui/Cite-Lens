@@ -12,7 +12,7 @@ from typing import Any
 
 from ..bench.financebench import load_questions
 from ..retrieval.service import Retriever
-from .metrics import Key, aggregate, ndcg_at_k, recall_at_k, reciprocal_rank
+from .metrics import Key, aggregate, ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 
 MODES = {
     "dense": ("dense", False),
@@ -47,6 +47,9 @@ def run_retrieval_eval(
         if mode_name == "hybrid_rerank" and retriever.reranker is None:
             out["modes"][mode_name] = {"status": "skipped: no reranker configured"}
             continue
+        if not usable:
+            out["modes"][mode_name] = {"status":"skipped: no eligible questions"}
+            continue
         mode, rerank = MODES[mode_name]
         per, lat = [], []
         for q in usable:
@@ -56,7 +59,7 @@ def run_retrieval_eval(
                                       mode=mode, rerank=rerank)
             lat.append((time.perf_counter() - t) * 1000)
             ranked: list[Key] = [(h.document_name.removesuffix(".pdf"), h.page) for h in hits]
-            per.append({"recall@3": recall_at_k(ranked, gold, 3), "recall@5": recall_at_k(ranked, gold, 5),
+            per.append({"precision@5": precision_at_k(ranked,gold,5), "recall@3": recall_at_k(ranked, gold, 3), "recall@5": recall_at_k(ranked, gold, 5),
                         "recall@10": recall_at_k(ranked, gold, 10), "mrr": reciprocal_rank(ranked, gold),
                         "ndcg@10": ndcg_at_k(ranked, gold, 10)})
         res: dict[str, Any] = aggregate(per)

@@ -19,8 +19,8 @@ def main() -> int:
         return 2
     email = sys.argv[1].lower()
     pw = getpass.getpass("Password (min 10 chars): ")
-    if len(pw) < 10 or pw != getpass.getpass("Repeat: "):
-        print("passwords differ or too short")
+    if len(pw) < 10 or len(pw.encode()) > 72 or pw != getpass.getpass("Repeat: "):
+        print("passwords differ or outside 10 characters to 72 bytes")
         return 1
     s = get_settings()
     eng = make_engine(s.database_url)

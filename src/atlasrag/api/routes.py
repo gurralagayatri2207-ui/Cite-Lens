@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth.security import create_token, hash_password, verify_password
@@ -69,11 +70,18 @@ def ready(c: C) -> dict[str, Any]:
         checks["vector_store"] = "ok"
     except Exception as exc:
         checks["vector_store"] = f"error: {exc.__class__.__name__}"
+    if c.settings.queue_mode == "rq":
+        from ..jobs.queue import get_queue
+        try:
+            get_queue(c.settings).connection.ping()
+            checks["redis"] = "ok"
+        except Exception:
+            checks["redis"] = "unavailable"
     ok = all(v == "ok" for v in checks.values())
     if not ok:
         raise HTTPException(503, checks)
     return {"status": "ready", "checks": checks, "embedder": c.embedder.name,
-            "semantic_embedder": c.embedder.semantic, "llm": c.llm.name}
+            "semantic_embedder": c.embedder.semantic, "llm": c.llm.name, "reranker": getattr(c.retriever.reranker, "name", None)}
 
 
 # -------------------------------------------------------------------- auth
@@ -140,6 +148,8 @@ def delete_collection(cid: str, user: Admin, c: C, db: DB) -> None:
     col = db.get(Collection, cid)
     if col is None:
         raise HTTPException(404, "collection not found")
+    if any(d.status in {DocStatus.PROCESSING, DocStatus.QUEUED} for d in col.documents):
+        raise HTTPException(409, "Indexing in progress")
     for d in list(col.documents):
         c.store.delete_document(d.id)
         Path(d.storage_path).unlink(missing_ok=True)
@@ -155,22 +165,27 @@ def _run_ingest(c: Any, document_id: str) -> None:
 
 
 def _dispatch(c: Any, bg: BackgroundTasks, db: Session, doc: Document) -> None:
+    doc.status, doc.error = DocStatus.QUEUED, None
+    db.commit()
     if c.settings.queue_mode == "rq":
         from ..jobs.queue import enqueue_ingest
 
-        enqueue_ingest(c.settings, doc.id)
+        try:
+            enqueue_ingest(c.settings, doc.id)
+        except Exception as exc:
+            doc.status, doc.error = DocStatus.FAILED, "Queue unavailable. Retry indexing."
+            db.commit()
+            raise HTTPException(503, doc.error) from exc
     else:
         bg.add_task(_run_ingest, c, doc.id)
-    doc.status = DocStatus.QUEUED
-    db.commit()
 
 
 @api.post("/collections/{cid}/documents", response_model=sc.DocumentOut, status_code=202, tags=["documents"])
-async def upload_document(
+def upload_document(
     cid: str, file: Annotated[UploadFile, File()], user: Writer, c: C, db: DB, bg: BackgroundTasks,
 ) -> Document:
     require_collection(db, user, cid)
-    content = await file.read(c.settings.max_upload_mb * 1024 * 1024 + 1)
+    content = file.file.read(c.settings.max_upload_mb * 1024 * 1024 + 1)
     name = safe_filename(file.filename or "document.pdf")
     try:
         validate_upload(name, content, c.settings.max_upload_mb)
@@ -185,11 +200,20 @@ async def upload_document(
     doc = Document(collection_id=cid, filename=name, sha256=digest, size_bytes=len(content),
                    storage_path="", uploaded_by=user.id)
     db.add(doc)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Duplicate document or collection no longer available") from exc
     path = updir / f"{doc.id}.pdf"
-    path.write_bytes(content)
-    doc.storage_path = str(path)
-    db.commit()
+    try:
+        path.write_bytes(content)
+        doc.storage_path = str(path)
+        db.commit()
+    except Exception:
+        db.rollback()
+        path.unlink(missing_ok=True)
+        raise
     audit(db, user, "document_upload", document_id=doc.id, sha256=digest)
     _dispatch(c, bg, db, doc)
     return doc
@@ -219,19 +243,28 @@ def get_document(doc_id: str, user: CurrentUser, db: DB) -> Document:
     return _doc_for(db, user, doc_id)
 
 
+def _editable_document(db: Session, user: User, doc_id: str) -> Document:
+    doc = _doc_for(db, user, doc_id)
+    db.refresh(doc, with_for_update=True)
+    if user.role != Role.ADMIN and user.id not in {doc.uploaded_by, require_collection(db,user,doc.collection_id).owner_id}:
+        raise HTTPException(403, "Only the uploader or collection owner may change this document")
+    if doc.status in {DocStatus.PROCESSING, DocStatus.QUEUED}:
+        raise HTTPException(409, "Indexing in progress")
+    return doc
+
+
 @api.post("/documents/{doc_id}/reindex", response_model=sc.DocumentOut, status_code=202, tags=["documents"])
 def reindex(doc_id: str, user: Writer, c: C, db: DB, bg: BackgroundTasks) -> Document:
-    doc = _doc_for(db, user, doc_id)
+    doc = _editable_document(db, user, doc_id)
     doc.version += 1
-    db.commit()
-    audit(db, user, "document_reindex", document_id=doc.id, version=doc.version)
     _dispatch(c, bg, db, doc)
+    audit(db, user, "document_reindex", document_id=doc.id, version=doc.version)
     return doc
 
 
 @api.delete("/documents/{doc_id}", status_code=204, tags=["documents"])
 def delete_document(doc_id: str, user: Writer, c: C, db: DB) -> None:
-    doc = _doc_for(db, user, doc_id)
+    doc = _editable_document(db, user, doc_id)
     c.store.delete_document(doc.id)
     Path(doc.storage_path).unlink(missing_ok=True)
     db.delete(doc)
@@ -258,6 +291,8 @@ def _check_mode(mode: str) -> None:
 @api.post("/retrieval/search", response_model=list[sc.HitOut], tags=["retrieval"])
 def search(body: sc.SearchIn, user: CurrentUser, c: C, db: DB) -> list[sc.HitOut]:
     _check_mode(body.mode)
+    if body.rerank and c.retriever.reranker is None:
+        raise HTTPException(422, "No reranker configured")
     cols = _scope(db, user, body.collection_ids)
     hits = c.retriever.retrieve(body.query, collection_ids=cols, top_k=body.top_k, mode=body.mode,
                                 rerank=body.rerank)
@@ -270,9 +305,11 @@ def search(body: sc.SearchIn, user: CurrentUser, c: C, db: DB) -> list[sc.HitOut
 @api.post("/chat", response_model=sc.ChatOut, tags=["chat"])
 def chat(body: sc.ChatIn, user: CurrentUser, c: C, db: DB) -> sc.ChatOut:
     _check_mode(body.mode)
+    if body.rerank and c.retriever.reranker is None:
+        raise HTTPException(422, "No reranker configured")
     cols = _scope(db, user, body.collection_ids)
     conv = db.get(Conversation, body.conversation_id) if body.conversation_id else None
-    if conv is not None and conv.user_id != user.id:
+    if body.conversation_id and (conv is None or conv.user_id != user.id):
         raise HTTPException(404, "conversation not found")
     if conv is None:
         conv = Conversation(user_id=user.id, title=body.question[:80])
@@ -306,6 +343,11 @@ def get_conversation(conv_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
     conv = db.get(Conversation, conv_id)
     if conv is None or conv.user_id != user.id:
         raise HTTPException(404, "conversation not found")
+    cited = {c["document_id"] for m in conv.messages for c in m.citations}
+    if cited:
+        visible = set(db.scalars(select(Document.id).where(Document.id.in_(cited), Document.collection_id.in_(accessible_collection_ids(db, user)))))
+        if cited != visible:
+            raise HTTPException(404, "conversation not found")
     return {"id": conv.id, "title": conv.title, "messages": [
         {"id": m.id, "role": m.role, "content": m.content, "citations": m.citations,
          "abstained": m.abstained, "meta": m.meta, "created_at": m.created_at} for m in conv.messages]}
@@ -323,7 +365,7 @@ def run_eval(body: sc.EvalIn, user: Writer, c: C, db: DB) -> EvaluationRun:
     names = {d.filename.removesuffix(".pdf") for d in docs}
     rr = c.retriever.reranker
     t0 = time.time()
-    metrics = run_retrieval_eval(c.retriever, jsonl, body.collection_id, names, body.modes,
+    metrics = run_retrieval_eval(c.retriever, jsonl, body.collection_id, names, list(body.modes),
                                  body.max_questions, c.embedder.name,
                                  getattr(rr, "name", "none") if rr else "none")
     run = EvaluationRun(created_by=user.id, config=body.model_dump(), metrics=metrics,
@@ -336,13 +378,13 @@ def run_eval(body: sc.EvalIn, user: Writer, c: C, db: DB) -> EvaluationRun:
 
 @api.get("/evaluations", response_model=list[sc.EvalOut], tags=["evaluation"])
 def list_evals(user: CurrentUser, db: DB) -> list[EvaluationRun]:
-    return list(db.scalars(select(EvaluationRun).order_by(EvaluationRun.created_at.desc()).limit(50)).all())
+    return list(db.scalars(select(EvaluationRun).where(EvaluationRun.config["collection_id"].as_string().in_(accessible_collection_ids(db, user))).order_by(EvaluationRun.created_at.desc()).limit(50)).all())
 
 
 @api.get("/evaluations/{eid}", response_model=sc.EvalOut, tags=["evaluation"])
 def get_eval(eid: str, user: CurrentUser, db: DB) -> EvaluationRun:
     run = db.get(EvaluationRun, eid)
-    if run is None:
+    if run is None or run.config.get("collection_id") not in accessible_collection_ids(db, user):
         raise HTTPException(404, "evaluation not found")
     return run
 

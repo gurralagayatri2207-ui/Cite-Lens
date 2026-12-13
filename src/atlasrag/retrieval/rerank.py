@@ -55,7 +55,23 @@ class LexicalOverlapReranker:
         return ranked[:top_k]
 
 
+class CpuReranker:
+    def __init__(self):
+        from ..embeddings.onnx import MINILM, Encoder
+        self.model = Encoder(MINILM)
+        self.name = self.model.name
+
+    def rerank(self, query: str, hits: list[Hit], top_k: int) -> list[Hit]:
+        scores = (float(row[0]) for batch in self.model.predict([(query,h.text) for h in hits]) for row in batch)
+        for hit,score in zip(hits,scores,strict=True):
+            hit.score = score
+            hit.relevance_logit = score
+        return sorted(hits,key=lambda h:-h.score)[:top_k]
+
+
 def get_reranker(kind: str, model: str) -> Reranker | None:
+    if kind == "onnx":
+        return CpuReranker()
     if kind == "none":
         return None
     if kind == "cross-encoder":

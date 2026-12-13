@@ -1,0 +1,63 @@
+{
+  "dataset": "synthetic-v2",
+  "pages": 24,
+  "supported": 16,
+  "unsupported": 4,
+  "embedder": "Xenova/bge-small-en-v1.5-int8",
+  "reranker": "Xenova/ms-marco-MiniLM-L-6-v2-int8",
+  "generator": "extractive-fallback",
+  "modes": {
+    "sparse": {
+      "recall@3": 0.75,
+      "precision@3": 0.25,
+      "mrr@3": 0.75,
+      "fact_accuracy": 0.75,
+      "unsupported_abstention": 1,
+      "citation_count": 16,
+      "citation_page_precision": 0.75,
+      "answered": 16,
+      "verbatim_groundedness": 1,
+      "p50_ms": 8.1,
+      "mean_ms": 9.02
+    },
+    "dense": {
+      "recall@3": 1.0,
+      "precision@3": 0.3333,
+      "mrr@3": 0.9583,
+      "fact_accuracy": 0.75,
+      "unsupported_abstention": 1,
+      "citation_count": 16,
+      "citation_page_precision": 0.75,
+      "answered": 16,
+      "verbatim_groundedness": 1,
+      "p50_ms": 79.78,
+      "mean_ms": 80.7
+    },
+    "hybrid": {
+      "recall@3": 0.9375,
+      "precision@3": 0.3125,
+      "mrr@3": 0.8438,
+      "fact_accuracy": 0.75,
+      "unsupported_abstention": 1,
+      "citation_count": 16,
+      "citation_page_precision": 0.75,
+      "answered": 16,
+      "verbatim_groundedness": 1,
+      "p50_ms": 64.17,
+      "mean_ms": 71.53
+    },
+    "hybrid_rerank": {
+      "recall@3": 1.0,
+      "precision@3": 0.3333,
+      "mrr@3": 0.8854,
+      "fact_accuracy": 0.8125,
+      "unsupported_abstention": 1,
+      "citation_count": 16,
+      "citation_page_precision": 0.8125,
+      "answered": 16,
+      "verbatim_groundedness": 1,
+      "p50_ms": 1026.9,
+      "mean_ms": 1065.88
+    }
+  }
+}

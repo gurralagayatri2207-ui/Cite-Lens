@@ -33,12 +33,21 @@ def main() -> int:
     ap.add_argument("--parser", default="pymupdf")
     ap.add_argument("--max-docs", type=int, default=0)
     ap.add_argument("--out", type=Path, default=Path("docs/eval"))
+    ap.add_argument("--synthetic", action="store_true")
     a = ap.parse_args()
 
     emb = get_embedder(a.embedder)
     store = VectorStore(make_client("memory"), "eval", emb)
     rr = get_reranker(a.reranker, "BAAI/bge-reranker-base")
     retriever = Retriever(store, rr)
+    if a.synthetic:
+        from atlasrag.evaluation.synthetic import evaluate
+        report = evaluate(retriever)
+        a.out.mkdir(parents=True,exist_ok=True)
+        rendered = json.dumps(report, indent=2)
+        (a.out / f"synthetic_{a.embedder}_{a.reranker}.json").write_text(rendered+"\n")
+        print(rendered)
+        return 0
     pdfs = sorted((ROOT / "pdfs").glob("*.pdf"))
     if a.max_docs:
         pdfs = pdfs[: a.max_docs]
