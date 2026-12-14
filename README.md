@@ -8,6 +8,57 @@ CiteLens helps users search and ask questions about text PDFs in access-controll
 
 [Features](#features) · [Architecture](#system-architecture) · [Evaluation](#retrieval-and-answer-evaluation) · [Quick start](#quick-start) · [Roadmap](#roadmap)
 
+## Application Demo
+
+The web interface uses the AtlasRAG name. This local workspace contains eight indexed PDFs across three collections.
+
+![CiteLens overview](docs/screenshots/overview.png)
+
+<details>
+<summary>AI Chat with a page citation</summary>
+
+Hybrid retrieval and MiniLM reranking surface a passage from Johnson & Johnson’s quarterly release. The extractive answer includes the filename, page and original wording.
+
+![AI Chat with a page citation](docs/screenshots/cited-answer.png)
+
+</details>
+
+<details>
+<summary>Indexed document library</summary>
+
+Each filing shows its collection, indexing status, page count and chunk count.
+
+![Indexed document library](docs/screenshots/indexed-documents.png)
+
+</details>
+
+<details>
+<summary>Document collections</summary>
+
+Separate collections scope searches to earnings releases, current reports or healthcare results.
+
+![Document collections](docs/screenshots/collections.png)
+
+</details>
+
+<details>
+<summary>FinanceBench retrieval evaluation</summary>
+
+This run covers the 11 of 150 questions with source documents in the earnings collection. It compares sparse, dense, hybrid and reranked retrieval with BGE-small-en-v1.5 and MiniLM. Data from [FinanceBench](https://github.com/patronus-ai/financebench) by Patronus AI (CC BY-NC 4.0).
+
+![FinanceBench retrieval evaluation](docs/screenshots/retrieval-evaluation.png)
+
+</details>
+
+<details>
+<summary>Administration and audit history</summary>
+
+Administrators can check the active models, review local demo roles and trace recent uploads and evaluations.
+
+![Administration and audit history](docs/screenshots/administration.png)
+
+</details>
+
 ## Features
 
 | Capability | Implementation |
