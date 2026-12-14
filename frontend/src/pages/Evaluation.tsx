@@ -26,7 +26,7 @@ export function EvalTable({ run }: { run: EvalRun }) {
       </div>
       <div className="card h-72" aria-label="Metrics chart">
         <ResponsiveContainer><BarChart data={data}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="metric" /><YAxis domain={[0, 1]} /><Tooltip /><Legend />
-          {modes.filter(([, v]) => !v.status).map(([n], i) => <Bar key={n} dataKey={n} fill={["#2f6fed", "#e8590c", "#2b8a3e", "#862e9c"][i % 4]} />)}</BarChart></ResponsiveContainer>
+          {modes.filter(([, v]) => !v.status).map(([n], i) => <Bar key={n} dataKey={n} fill={["#147663", "#cf7734", "#4564a3", "#834d88"][i % 4]} />)}</BarChart></ResponsiveContainer>
       </div>
     </div>
   );

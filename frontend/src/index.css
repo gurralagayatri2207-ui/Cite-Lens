@@ -11,3 +11,16 @@
   .td { @apply px-3 py-2 text-sm; }
 }
 body { @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100; }
+
+@layer base {
+  h1 { font-family: Georgia, serif; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-teal-500; }
+  input[type=checkbox] { accent-color: #096955; }
+}
+body { @apply bg-[#f6f8f6] dark:bg-slate-900; }
+main h1, form h1 { @apply text-3xl font-normal tracking-tight; }
+main h1 { @apply my-2; }
+.card { @apply rounded-xl; }
+.th { @apply bg-slate-50 py-3 dark:bg-slate-800 dark:text-slate-300; }
+.td { @apply py-3; }
+[aria-label="Citations"] li { @apply rounded-lg border-l-4 border-l-teal-600 bg-brand-50 p-4 text-sm dark:bg-slate-900; }

@@ -7,9 +7,10 @@ import Login from "../pages/Login";
 
 vi.mock("../auth", () => ({ useAuth: () => ({ login: vi.fn().mockRejectedValue(new Error("invalid credentials")) }) }));
 
-describe("AtlasRAG UI", () => {
+describe("CiteLens UI", () => {
   it("shows an error on failed login", async () => {
     render(<Login />);
+    expect(screen.getByRole("heading")).toHaveTextContent("Sign in to CiteLens");
     await userEvent.type(screen.getByLabelText(/email/i), "a@b.co");
     await userEvent.type(screen.getByLabelText(/password/i), "wrongwrong");
     await userEvent.click(screen.getByRole("button", { name: /sign in/i }));

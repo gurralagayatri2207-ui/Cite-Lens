@@ -26,23 +26,31 @@ export default function App() {
   if (!user) return <Login />;
   return (
     <div className="flex min-h-screen">
-      <aside className="w-60 shrink-0 border-r border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
-        <div className="mb-4 px-2 text-lg font-semibold">AtlasRAG</div>
+      <aside className="sticky top-0 flex h-dvh w-16 shrink-0 flex-col overflow-y-auto bg-[#102f30] px-2 py-6 text-[#d1e4df] md:w-60 md:px-4">
+        <div className="mb-9 flex items-center gap-3 px-2 text-2xl font-semibold tracking-tight text-white">
+          <img src="/mark.svg" alt="" width="32" height="32" />
+          <span className="sr-only md:not-sr-only">CiteLens</span>
+        </div>
         <nav className="space-y-1" aria-label="Main">
           {NAV.filter((n) => !n.admin || user.role === "ADMIN").map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === "/"}
-              className={({ isActive }) => `flex items-center gap-2 rounded-md px-2 py-2 text-sm ${isActive ? "bg-brand-50 font-medium text-brand-700 dark:bg-slate-700 dark:text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}>
-              <Icon size={16} />{label}
+              title={label}
+              className={({ isActive }) => `flex items-center justify-center gap-3 rounded-lg px-3 py-3 text-sm md:justify-start ${isActive ? "bg-[#98ebcc] font-semibold text-[#102f30]" : "hover:bg-white/10"}`}>
+              <Icon size={18} /><span className="sr-only md:not-sr-only">{label}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="mt-6 border-t border-slate-200 px-2 pt-3 text-xs text-slate-500 dark:border-slate-700">
-          <div className="truncate">{user.email}</div>
-          <div className="mb-2">{user.role}</div>
-          <button className="btn-ghost w-full justify-center" onClick={logout}><LogOut size={14} />Sign out</button>
+        <div className="mt-auto border-t border-white/15 pt-5 text-sm">
+          <div className="hidden px-3 md:block">
+            <div className="truncate font-medium text-white" title={user.email}>{user.name || user.email}</div>
+            <div className="mb-3 text-xs capitalize text-[#a8c8c0]">{user.role.toLowerCase()}</div>
+          </div>
+          <button className="flex w-full items-center justify-center gap-3 rounded-lg px-3 py-2 hover:bg-white/10 md:justify-start" title="Sign out" onClick={logout}>
+            <LogOut size={17} /><span className="sr-only md:not-sr-only">Sign out</span>
+          </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6">
+      <main className="min-w-0 flex-1 px-4 py-6 lg:px-10">
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/chat" element={<Chat />} />

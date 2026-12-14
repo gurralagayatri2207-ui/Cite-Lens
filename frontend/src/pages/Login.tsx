@@ -15,7 +15,8 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-3" aria-label="Sign in">
-        <h1 className="text-xl font-semibold">Sign in to AtlasRAG</h1>
+        <img src="/mark.svg" width="44" height="44" alt="" />
+        <h1 className="text-xl font-semibold">Sign in to CiteLens</h1>
         <label className="block text-sm">Email
           <input className="input mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
         </label>

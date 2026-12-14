@@ -10,7 +10,7 @@ CiteLens helps users search and ask questions about text PDFs in access-controll
 
 ## Application Demo
 
-The web interface uses the AtlasRAG name. This local workspace contains eight indexed PDFs across three collections.
+The overview lists recent documents and compares retrieval methods by Recall@3. This workspace contains eight PDFs across three collections.
 
 ![CiteLens overview](docs/screenshots/overview.png)
 

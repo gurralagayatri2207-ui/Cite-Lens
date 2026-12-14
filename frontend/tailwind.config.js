@@ -2,6 +2,6 @@
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   darkMode: "media",
-  theme: { extend: { colors: { brand: { 50: "#eef5ff", 500: "#2f6fed", 600: "#2559c7", 700: "#1d479e" } } } },
+  theme: { extend: { colors: { brand: { 50: "#e4f6ef", 500: "#15836e", 600: "#096955", 700: "#075042" } } } },
   plugins: [],
 };
