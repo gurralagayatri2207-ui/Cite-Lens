@@ -1,5 +1,150 @@
 # CiteLens
 
+**Evidence-grounded document intelligence | Retrieval-augmented generation (RAG)**
+
+[![CI](https://github.com/gurralagayatri2207-ui/Cite-Lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gurralagayatri2207-ui/Cite-Lens/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.11-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![React](https://img.shields.io/badge/React-61DAFB) ![Qdrant](https://img.shields.io/badge/Vector_DB-Qdrant-DC244C) ![Docker](https://img.shields.io/badge/Docker-2496ED)
+
+CiteLens helps users search and ask questions about text PDFs in access-controlled collections. It combines semantic retrieval, keyword search, reranking and evidence selection to return verifiable quotations with page-level citations, or abstain when evidence is insufficient.
+
+[Features](#features) · [Architecture](#system-architecture) · [Evaluation](#retrieval-and-answer-evaluation) · [Quick start](#quick-start) · [Roadmap](#roadmap)
+
+## Features
+
+| Capability | Implementation |
+| --- | --- |
+| Document intelligence | PDF parsing, chunking, page metadata and indexing |
+| Hybrid retrieval | Dense BGE embeddings, sparse keyword search and reciprocal rank fusion |
+| Reranking | MiniLM cross-encoder with pinned CPU ONNX models |
+| Grounded answers | Exact quotations, source-page references and abstention |
+| Access control | JWT authentication, collection memberships and audit records |
+| Background ingestion | Inline processing or Redis/RQ workers |
+| Evaluation | Retrieval quality, fact accuracy, citation precision and latency |
+| User interface | Document library, chat, collections, evaluation and administration |
+
+## System architecture
+
+```mermaid
+flowchart TD
+    UI[React UI] --> API[FastAPI and access checks]
+    API --> ING[PDF ingestion]
+    ING --> JOB[Inline or RQ worker]
+    JOB --> PARSE[Parse and chunk]
+    PARSE --> EMB[BGE dense and sparse vectors]
+    EMB --> Q[(Qdrant)]
+    API --> DB[(SQLite or PostgreSQL)]
+    API --> RET[Hybrid search and RRF]
+    Q --> RET
+    RET --> RR[MiniLM reranker]
+    RR --> SEL[Evidence selector / optional LLM]
+    SEL --> CHECK[Citation validation and abstention]
+    CHECK --> UI
+```
+
+The default answer provider selects evidence deterministically. Optional local or hosted LLMs select source IDs; the server renders exact quotations rather than unrestricted generated text.
+
+## Retrieval and answer evaluation
+
+Measured on synthetic-v2: 24 pages, 16 supported questions and four unsupported questions, using BGE and MiniLM ONNX models.
+
+| Retrieval mode | Recall@3 | MRR@3 | Fact accuracy | Median latency |
+| --- | ---: | ---: | ---: | ---: |
+| Sparse | 75.00% | 0.7500 | 75.00% | 8.10 ms |
+| Dense | 100.00% | 0.9583 | 75.00% | 79.78 ms |
+| Hybrid | 93.75% | 0.8438 | 75.00% | 64.17 ms |
+| Hybrid + rerank | 100.00% | 0.8854 | 81.25% | 1,026.90 ms |
+
+Hybrid with reranking achieved **81.25% citation-page precision**, **100% verbatim groundedness** and **100% abstention on the four unsupported questions**. Dense retrieval had the highest MRR; reranking improved fact accuracy at a CPU latency cost. These are development-benchmark results, not production guarantees.
+
+[Raw evaluation results](docs/eval/synthetic_onnx_onnx.json) · [Engineering audit](docs/audit.md)
+
+## Technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Backend | Python 3.11, FastAPI, SQLAlchemy, Alembic |
+| Retrieval | BGE, Qdrant, sparse retrieval, RRF, MiniLM, ONNX |
+| Generation | Extractive selector, optional Ollama / OpenAI-compatible providers |
+| Data and jobs | SQLite, PostgreSQL, Redis, RQ |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Delivery | uv, Docker Compose, GitHub Actions, optional OpenTelemetry |
+| Testing | pytest, frontend tests, Ruff, mypy |
+
+## Engineering highlights
+
+- Collection access is checked on document, evaluation and historical conversation reads.
+- Model revisions and checksums are pinned; stale or incompatible vector records are filtered.
+- Citations retain document, chunk, page and exact quote provenance.
+- Failed ingestion can be retried; invalid provider output triggers abstention.
+- Local CPU inference avoids mandatory paid API credentials.
+
+## Quick start
+
+Install Python 3.11, uv and Node 22. For a fresh local checkout in PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+uv sync --frozen
+uv run python -m atlasrag.embeddings.onnx
+uv run python scripts/create_admin.py admin@example.com
+uv run uvicorn atlasrag.api.app:app_factory --factory --host 127.0.0.1 --port 8000
+```
+
+In a separate terminal:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [CiteLens](http://localhost:5173), sign in, create a collection, upload a text PDF and wait for indexing. Ask a question and inspect its citations. The first model download requires network access. The expanded reference below covers external services, secrets and model configuration.
+
+## Repository structure
+
+```text
+Cite-Lens/
+├── src/atlasrag/       # API, ingestion, retrieval, RAG, evaluation and jobs
+├── frontend/          # React application
+├── migrations/        # Database migrations
+├── scripts/           # Administration, benchmarks and smoke tests
+├── tests/             # Unit and integration tests
+├── e2e/               # Browser smoke test
+├── infra/             # Container definitions
+├── docs/              # Architecture, audits and evaluation artifacts
+└── compose.yaml
+```
+
+## Testing and verification
+
+```sh
+uv run ruff check .
+uv run mypy
+uv run pytest
+uv run python scripts/run_eval.py --synthetic --embedder onnx --reranker onnx
+```
+
+See [CI history](https://github.com/gurralagayatri2207-ui/Cite-Lens/actions) and [project progress](PROJECT_PROGRESS.md). A local OpenAI-compatible Qwen smoke test returned the expected warranty quotation; it was a single example, not a general LLM benchmark.
+
+## Roadmap
+
+- [x] Text PDF indexing, hybrid search, reranking and page citations
+- [x] Local synthetic evaluation and optional local LLM integration
+- [ ] Held-out FinanceBench evaluation and latency optimization
+- [ ] Multi-turn reasoning, OCR and robust table extraction
+- [ ] Full Compose application verification and browser smoke testing
+- [ ] Deployment, stronger tenant isolation and operational security
+
+This is an evidence-selection RAG application, not an autonomous agent or a production-certified enterprise service.
+
+## Documentation
+
+[Architecture](docs/architecture.md) · [Audit](docs/audit.md) · [Dataset terms](docs/datasets.md) · [Project progress](PROJECT_PROGRESS.md) · [License](LICENSE)
+
+## Detailed setup and API reference
+
+<details>
+<summary>Expand original configuration, Docker, provider, API and evaluation instructions</summary>
+
 Ask questions about text PDFs in access-controlled collections. The Python package and environment variables retain the original AtlasRAG names. See [audit and limitations](docs/audit.md), [architecture](docs/architecture.md) and [measured results](docs/eval/synthetic_onnx_onnx.json).
 
 ## Run locally
@@ -110,3 +255,5 @@ docker stop citelens-local
 ```
 
 See [project progress](PROJECT_PROGRESS.md). Ollama, full Compose application startup, hosted OpenAI, remote trace export, optional Docling and sentence-transformers, browser smoke tests, FinanceBench and hosted CI remain unverified in this revision.
+
+</details>
